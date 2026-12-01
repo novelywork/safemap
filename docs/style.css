@@ -80,3 +80,6 @@ main{padding-bottom:24px}
 .pchip{font-size:12.5px;padding:3px 8px;border-radius:8px;background:#f3f4f6;color:var(--sub)}
 .ent li{flex-direction:column;gap:2px}
 .ent .top{display:flex;justify-content:space-between;gap:8px}
+
+.adrow{list-style:none;margin:2px 0;padding:6px 0;text-align:left}
+.adtag{display:inline-block;font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-bottom:4px}

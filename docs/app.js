@@ -54,7 +54,9 @@
         var p = pos(f);
         if (!p) return;
         item.dist = haversine(state.near.lat, state.near.lng, p[0], p[1]);
-        if (item.dist > state.near.radius) return;
+        item.approx = !(f.lat && f.lng);
+        // 정확한 좌표가 없으면 시·군·구 중심점 기준이라, 구역 크기만큼(약 5km) 여유를 두고 판단
+        if (item.dist - (item.approx ? 5 : 0) > state.near.radius) return;
       }
       out.push(item);
     });
@@ -112,7 +114,7 @@
     if (f.former) h.appendChild(el("span", "tag", "前 명칭"));
     li.appendChild(h);
     var where = el("p", "where", f.sido + " " + f.sigungu);
-    if (it.dist != null) where.appendChild(el("span", "dist", "약 " + (it.dist < 1 ? "1km 이내" : it.dist.toFixed(0) + "km")));
+    if (it.dist != null) where.appendChild(el("span", "dist", it.approx ? "시·군·구 기준 약 " + Math.max(1, Math.round(it.dist)) + "km" : "약 " + (it.dist < 1 ? Math.max(100, Math.round(it.dist * 10) * 100) + "m" : it.dist.toFixed(1) + "km")));
     li.appendChild(where);
     var types = {};
     it.ents.forEach(function (e) { types[e.type] = 1; });
@@ -143,6 +145,32 @@
     return li;
   }
 
+  // 목록 중간에 끼우는 광고 한 줄 (카드와 구분되도록 '광고' 라벨이 붙음)
+  function inlineAd(it) {
+    var wrap = el("li", "adrow");
+    wrap.appendChild(el("span", "adtag", (CFG.inlineBanner && CFG.inlineBanner.label) || "광고"));
+    var box = el("div", "bbox");
+    var w = it.width || 728, h = it.height || 90;
+    var inner = el("div", "binner");
+    inner.style.width = w + "px"; inner.style.height = h + "px";
+    var fr = document.createElement("iframe");
+    fr.src = it.iframeSrc; fr.width = String(w); fr.height = String(h);
+    fr.title = "광고"; fr.loading = "lazy";
+    fr.setAttribute("scrolling", "no"); fr.setAttribute("frameborder", "0");
+    fr.setAttribute("referrerpolicy", "unsafe-url");
+    fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    inner.appendChild(fr); box.appendChild(inner); wrap.appendChild(box);
+    var fit = function () {
+      var avail = wrap.clientWidth || w;
+      var s = Math.min(1, avail / w);
+      inner.style.transform = "scale(" + s + ")";
+      box.style.height = Math.round(h * s) + "px";
+    };
+    setTimeout(fit, 0);
+    window.addEventListener("resize", fit);
+    return wrap;
+  }
+
   function render() {
     var items = filtered(false);
     var forMap = filtered(true);
@@ -152,7 +180,14 @@
     $("listTitle").textContent = "어린이집 " + items.length + "곳 · 공표 " + total + "건";
     var list = $("list");
     list.textContent = "";
-    items.slice(0, state.shown).forEach(function (it) { list.appendChild(card(it)); });
+    var IB = CFG.inlineBanner, ads = IB && IB.items ? IB.items.filter(function (x) { return x.iframeSrc; }) : [];
+    var every = IB && IB.every > 0 ? IB.every : 0;
+    items.slice(0, state.shown).forEach(function (it, i) {
+      list.appendChild(card(it));
+      if (every && ads.length && (i + 1) % every === 0 && i + 1 < Math.min(items.length, state.shown)) {
+        list.appendChild(inlineAd(ads[Math.floor(i / every) % ads.length]));
+      }
+    });
     $("more").hidden = items.length <= state.shown;
     $("empty").hidden = items.length > 0;
     var cr = $("clearRegion");
@@ -286,7 +321,7 @@
         state.near = { lat: p.coords.latitude, lng: p.coords.longitude, radius: +$("radius").value };
         state.region = "";
         $("radius").hidden = false; $("nearOff").hidden = false;
-        msg.textContent = "내 위치 기준 시·군·구 단위로 계산한 거리입니다. 위치 정보는 서버로 전송되지 않고 이 기기에서만 사용됩니다.";
+        msg.textContent = "내 위치 기준 가까운 순으로 보여드립니다. 정확한 주소 좌표가 없는 곳은 시·군·구 중심 기준(±5km 정도 오차)입니다. 위치 정보는 서버로 전송되지 않고 이 기기에서만 사용됩니다.";
         reset();
       }, function () {
         msg.textContent = "위치 권한이 없어 내 주변을 찾지 못했어요. 지역 선택이나 검색을 이용해 주세요.";
