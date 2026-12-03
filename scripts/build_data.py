@@ -84,8 +84,7 @@ def main():
         sido, sigungu = canonical_region(sido, sigungu)
         key = "%s %s" % (sido, sigungu)
         if key not in centroids:
-            missing.add(key)
-            continue
+            missing.add(key)  # 지도 원은 못 그리지만 목록에는 그대로 보여준다
         fid = hashlib.sha1(("%s|%s" % (name, key)).encode("utf-8")).hexdigest()[:8]
         f = facilities.setdefault(
             fid,
@@ -116,7 +115,7 @@ def main():
         f["types"] = sorted({e["type"] for e in f["entries"]})
     items = sorted(facilities.values(), key=lambda f: f["latest"], reverse=True)
 
-    used = sorted({f["region"] for f in items})
+    used = sorted({f["region"] for f in items if f["region"] in centroids})
     regions = [{"key": k, "lat": centroids[k][0], "lng": centroids[k][1]} for k in used]
 
     out = {
@@ -142,8 +141,8 @@ def main():
     dst.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("facilities:", len(items), "entries:", out["counts"]["entries"], "regions:", len(regions))
     if missing:
-        print("!! 좌표가 없는 지역(data/centroids.json 에 추가 필요):", sorted(missing))
-        sys.exit(1)
+        # 새 지역이 생겨도 갱신 전체가 멈추지 않게 경고만 남긴다 (해당 시설은 목록에는 나오고 지도 원은 생기지 않음)
+        print("::warning::좌표가 없는 지역(data/centroids.json 에 추가 필요): %s" % sorted(missing))
 
 
 if __name__ == "__main__":
