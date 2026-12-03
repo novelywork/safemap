@@ -145,6 +145,14 @@
     return li;
   }
 
+  // 화면 크기에 따라 PC용/모바일용 광고를 나눠 보여준다 (items 의 device: "pc" | "mobile", 없으면 둘 다)
+  var pcMq = window.matchMedia ? window.matchMedia("(min-width: 768px)") : null;
+  function isPc() { return !!(pcMq && pcMq.matches); }
+  function forDevice(items) {
+    var pc = isPc();
+    return (items || []).filter(function (x) { return !x.device || x.device === (pc ? "pc" : "mobile"); });
+  }
+
   // 목록 중간에 끼우는 광고 한 줄 (카드와 구분되도록 '광고' 라벨이 붙음)
   function inlineAd(it) {
     var wrap = el("li", "adrow");
@@ -180,7 +188,7 @@
     $("listTitle").textContent = "어린이집 " + items.length + "곳 · 공표 " + total + "건";
     var list = $("list");
     list.textContent = "";
-    var IB = CFG.inlineBanner, ads = IB && IB.items ? IB.items.filter(function (x) { return x.iframeSrc; }) : [];
+    var IB = CFG.inlineBanner, ads = IB && IB.items ? forDevice(IB.items).filter(function (x) { return x.iframeSrc; }) : [];
     var every = IB && IB.every > 0 ? IB.every : 0;
     items.slice(0, state.shown).forEach(function (it, i) {
       list.appendChild(card(it));
@@ -215,13 +223,15 @@
     $("siteName").textContent = CFG.siteName || "";
     $("siteName2").textContent = CFG.siteName || "";
     document.title = CFG.siteName || document.title;
-    var B = CFG.banner;
-    var bItems = (B && B.items ? B.items : []).filter(function (x) { return x.iframeSrc || (x.imageUrl && x.linkUrl); });
-    if (bItems.length) {
+    var B = CFG.banner, bFits = [];
+    function drawBanner() {
+      var body = $("bannerBody");
+      body.innerHTML = "";
+      bFits = [];
+      var bItems = forDevice(B && B.items ? B.items : []).filter(function (x) { return x.iframeSrc || (x.imageUrl && x.linkUrl); });
+      if (!bItems.length) { $("banner").hidden = true; return; }
       $("banner").hidden = false;
       $("bannerLabel").textContent = B.label || "광고";
-      var body = $("bannerBody");
-      var fits = [];
       bItems.forEach(function (it) {
         var box = el("div", "bbox");
         if (it.iframeSrc) {
@@ -239,7 +249,7 @@
           fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
           inner.appendChild(fr);
           box.appendChild(inner);
-          fits.push({ box: box, inner: inner, w: w, h: h });
+          bFits.push({ box: box, inner: inner, w: w, h: h });
         } else {
           var ba = el("a");
           ba.href = it.linkUrl; ba.target = "_blank"; ba.rel = "noopener noreferrer sponsored";
@@ -250,17 +260,23 @@
         }
         body.appendChild(box);
       });
-      var fit = function () {
-        fits.forEach(function (f) {
-          var avail = f.box.parentNode.clientWidth || f.w;
-          var s = Math.min(1, avail / f.w);
-          f.inner.style.transform = "scale(" + s + ")";
-          f.box.style.height = Math.round(f.h * s) + "px";
-        });
-      };
-      fit();
-      window.addEventListener("resize", fit);
+      fitBanners();
       $("bannerNote").textContent = B.disclosure || "";
+    }
+    function fitBanners() {
+      bFits.forEach(function (f) {
+        var avail = f.box.parentNode.clientWidth || f.w;
+        var sc = Math.min(1, avail / f.w);
+        f.inner.style.transform = "scale(" + sc + ")";
+        f.box.style.height = Math.round(f.h * sc) + "px";
+      });
+    }
+    drawBanner();
+    window.addEventListener("resize", fitBanners);
+    if (pcMq) {
+      var onDevice = function () { drawBanner(); render(); };
+      if (pcMq.addEventListener) pcMq.addEventListener("change", onDevice);
+      else if (pcMq.addListener) pcMq.addListener(onDevice);
     }
     data.regions.forEach(function (r) { regionPos[r.key] = r; });
 
