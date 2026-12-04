@@ -13,6 +13,11 @@ window.SITE_CONFIG = {
     disclosure: "이 영역은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
   },
 
+  // 한글 지도(국토교통부 브이월드). 인증키를 발급받아 넣으면 한글 배경지도로 바뀝니다. 비워 두면 OpenStreetMap.
+  // vworldStyle: "Base"(일반) / "gray"(회색) / "white"(흰색) / "midnight"(어두운) 중 선택
+  vworldKey: "7812377E-2023-4E57-A522-C27CD62CC1C6",
+  vworldStyle: "Base",
+
   // 배너 광고 (목록 아래, 이용 안내 위). 비워 두면 표시되지 않습니다.
   // 쿠팡 파트너스 > 링크 생성 > 배너에서 받은 코드의 src="..." 주소와 width/height를 넣으세요.
   // device: "mobile"(휴대폰, 화면 폭 767px 이하) / "pc"(768px 이상). 쓰지 않으면 둘 다에 보입니다.
