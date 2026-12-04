@@ -72,15 +72,25 @@
   function drawMap(items) {
     layer.clearLayers();
     var byRegion = {};
+    var pts = [];
     items.forEach(function (it) {
       if (it.f.lat != null) {
-        L.circleMarker([it.f.lat, it.f.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#c8382b", fillOpacity: 1 })
-          .bindPopup(el("b", "", it.f.name)).addTo(layer);
+        // 정확한 좌표가 있는 어린이집: 점 + 이름(확대했을 때만 보임). 자격취소·폐쇄 등 무거운 처분은 진한 빨강
+        var heavy = it.ents.some(function (e) { return /자격취소|폐쇄|폐지|말소/.test(e.disp || ""); });
+        var m0 = L.circleMarker([it.f.lat, it.f.lng], { radius: 8, color: "#fff", weight: 2, fillColor: heavy ? "#8e1b1b" : "#c8382b", fillOpacity: 1 });
+        var pop = el("div");
+        pop.appendChild(el("b", "", it.f.name));
+        pop.appendChild(el("div", "", it.f.sido + " " + it.f.sigungu));
+        var d0 = it.ents[0] && it.ents[0].disp;
+        if (d0) pop.appendChild(el("div", "", String(d0)));
+        m0.bindPopup(pop);
+        m0.bindTooltip(it.f.name, { permanent: true, direction: "top", offset: [0, -8], className: "mname" });
+        m0.addTo(layer);
+        pts.push([it.f.lat, it.f.lng]);
         return;
       }
       (byRegion[it.f.region] = byRegion[it.f.region] || []).push(it);
     });
-    var pts = [];
     Object.keys(byRegion).forEach(function (key) {
       var r = regionPos[key], n = byRegion[key].length;
       if (!r) return;
@@ -304,10 +314,33 @@
     }
 
     map = L.map("map", { scrollWheelZoom: false, zoomControl: true }).setView([36.4, 127.8], 7);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17, attribution: "© OpenStreetMap contributors"
-    }).addTo(map);
+    // 한글 지도: config.js 의 vworldKey 가 있으면 국토교통부 브이월드 배경지도, 없으면 OpenStreetMap
+    var VK = CFG.vworldKey, VS = CFG.vworldStyle || "Base";
+    if (VK) {
+      var vt = L.tileLayer("https://api.vworld.kr/req/wmts/1.0.0/" + VK + "/" + VS + "/{z}/{y}/{x}.png", {
+        minZoom: 6, maxZoom: 18, attribution: "© 국토교통부 브이월드(VWorld)"
+      });
+      var failed = 0;
+      vt.on("tileerror", function () {
+        // 키 오류·도메인 미등록 등으로 타일이 계속 안 뜨면 OpenStreetMap으로 대체
+        if (++failed === 6 && map.hasLayer(vt)) {
+          map.removeLayer(vt);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenStreetMap contributors" }).addTo(map);
+        }
+      });
+      vt.addTo(map);
+    } else {
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 17, attribution: "© OpenStreetMap contributors"
+      }).addTo(map);
+    }
     layer = L.layerGroup().addTo(map);
+    // 어린이집 이름은 충분히 확대했을 때(동네 수준)만 보여 지도가 지저분해지지 않게 한다
+    function toggleNames() {
+      var c = map.getContainer();
+      if (c.classList) c.classList[map.getZoom() >= 14 ? "add" : "remove"]("names-on");
+    }
+    if (map.on) { map.on("zoomend", toggleNames); toggleNames(); }
 
     // 이벤트
     var t;
