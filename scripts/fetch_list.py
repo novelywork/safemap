@@ -34,7 +34,7 @@ ANCHOR_RE = re.compile(r"<a[^>]*goView[^>]*>(.*?)</a>", re.S)
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=120) as r:
         return r.read().decode("utf-8", "replace")
 
 
