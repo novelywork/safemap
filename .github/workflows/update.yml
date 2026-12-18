@@ -1,36 +1,69 @@
+
 name: 데이터 갱신
 
 on:
   schedule:
     - cron: "17 20 * * *"   # 매일 05:17 (한국시간)
-  workflow_dispatch: {}      # 수동 실행 버튼
+  workflow_dispatch: {}    # 수동 실행 버튼
 
 permissions:
   contents: write
 
+# 자동 실행과 수동 실행이 겹치는 것을 방지
+concurrency:
+  group: safemap-data-update
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+
+    # 전체 작업 최대 실행 시간
+    timeout-minutes: 60
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: 저장소 불러오기
+        uses: actions/checkout@v6
+
+      - name: Python 환경 설정
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
       - name: 교육부 공표 목록 수집
         run: python scripts/fetch_list.py
+
       - name: 처분·위반 유형·주소 추출 (새 건만)
         run: python scripts/fetch_details.py
+
       - name: 사이트 데이터 생성
         run: python scripts/build_data.py
-      - name: 주소 좌표 변환 (KAKAO_REST_API_KEY 시크릿이 있을 때만)
-        env:
-          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+
+      - name: 주소 좌표 변환
+        if: ${{ env.KAKAO_REST_API_KEY != '' }}
         run: |
           python scripts/geocode.py
           python scripts/build_data.py
+
       - name: 변경 사항 커밋
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
+
           git add data/raw_list.json data/details.json data/geocode_cache.json data/addresses.json docs/data/facilities.json 2>/dev/null || git add data docs/data
-          git diff --staged --quiet || (git commit -m "공표 목록 갱신 $(date -u +%F)" && git push)
+
+          if git diff --staged --quiet; then
+            echo "변경된 데이터가 없습니다."
+          else
+            git commit -m "공표 목록 갱신 $(date -u +%F)"
+            git push
+          fi
+
+      - name: 업데이트 실패 로그
+        if: failure()
+        run: |
+          echo "::error::데이터 자동 갱신에 실패했습니다. 이전 단계의 오류 로그를 확인하세요."
