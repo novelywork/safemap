@@ -3,13 +3,12 @@ name: 데이터 갱신
 
 on:
   schedule:
-    - cron: "17 20 * * *"   # 매일 05:17 (한국시간)
-  workflow_dispatch: {}    # 수동 실행 버튼
+    - cron: "17 20 * * *"
+  workflow_dispatch: {}
 
 permissions:
   contents: write
 
-# 자동 실행과 수동 실행이 겹치는 것을 방지
 concurrency:
   group: safemap-data-update
   cancel-in-progress: false
@@ -17,15 +16,13 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-
-    # 전체 작업 최대 실행 시간
     timeout-minutes: 60
 
     env:
       PYTHONUNBUFFERED: "1"
       KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
 
-steps:
+    steps:
       - name: 저장소 불러오기
         uses: actions/checkout@v6
         with:
@@ -65,7 +62,6 @@ steps:
             git commit -m "공표 목록 갱신 $(date -u +%F)"
             git pull --rebase origin main
             git push origin main
-            git push
           fi
 
       - name: 업데이트 실패 로그
