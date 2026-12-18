@@ -25,9 +25,12 @@ jobs:
       PYTHONUNBUFFERED: "1"
       KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
 
-    steps:
+steps:
       - name: 저장소 불러오기
         uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Python 환경 설정
         uses: actions/setup-python@v6
@@ -60,6 +63,8 @@ jobs:
             echo "변경된 데이터가 없습니다."
           else
             git commit -m "공표 목록 갱신 $(date -u +%F)"
+            git pull --rebase origin main
+            git push origin main
             git push
           fi
 
