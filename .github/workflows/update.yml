@@ -34,6 +34,25 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 교육부 서버 연결 테스트
+        run: |
+          echo "===== DNS 확인 ====="
+          getent ahostsv4 www.moe.go.kr || true
+
+          echo "===== 교육부 메인 홈페이지 ====="
+          curl -4 -v -L \
+            --connect-timeout 20 \
+            --max-time 40 \
+            "https://www.moe.go.kr/" \
+            -o /dev/null || true
+
+          echo "===== 어린이집 공표 게시판 ====="
+          curl -4 -v -L \
+            --connect-timeout 20 \
+            --max-time 40 \
+            "https://www.moe.go.kr/boardCnts/listRenew.do?type=default&page=1&m=020302&renew=72792&s=moe&boardID=72792" \
+            -o /dev/null || true
+
       - name: 교육부 공표 목록 수집
         run: python scripts/fetch_list.py
 
